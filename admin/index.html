@@ -11253,6 +11253,21 @@ If you use Clash/Mihomo, be sure to set this field." type="text"/>
 <button class="grpc-ua-action" onclick="fillCurrentGrpcUA()" type="button">Get Current User-Agent</button>
 </div>
 </div>
+<div class="form-group" id="xmuxSettingsGroup" style="display: none;">
+<div class="input-wrapper"><div class="checkbox-group">
+<input id="enableXmux" onchange="markModified('config'); updateXmuxSettingsVisibility()" type="checkbox" title="Enable XHTTP connection reuse (xmux)."/>
+<label class="checkbox-label" for="enableXmux" title="When enabled, xmux values are added to the XHTTP transport configuration.">Enable XHTTP Connection Reuse (xmux)</label>
+</div></div>
+<div class="form-group" style="margin-top: 10px; margin-bottom: 8px; color: var(--text-secondary, #94a3b8); font-size: 12px; line-height: 1.5;">Advanced XHTTP multiplexing parameters. Values are passed to the client configuration as entered; keep defaults unless your client supports custom xmux settings.</div>
+<div class="mobile-compact-grid" id="xmuxParametersGroup">
+<div class="form-group mobile-half"><label for="xmuxMaxConnections">maxConnections</label><input id="xmuxMaxConnections" type="number" min="1" max="128" step="1" value="4" onchange="markModified('config')" title="Maximum number of connections."/></div>
+<div class="form-group mobile-half"><label for="xmuxMaxConcurrency">maxConcurrency</label><input id="xmuxMaxConcurrency" type="number" min="0" max="1024" step="1" value="0" onchange="markModified('config')" title="Maximum concurrency parameter; 0 keeps the upstream default."/></div>
+<div class="form-group mobile-half"><label for="xmuxCMaxReuseTimes">cMaxReuseTimes</label><input id="xmuxCMaxReuseTimes" type="number" min="0" max="1000000" step="1" value="0" onchange="markModified('config')" title="Connection reuse count parameter."/></div>
+<div class="form-group mobile-half"><label for="xmuxHMaxRequestTimes">hMaxRequestTimes</label><input id="xmuxHMaxRequestTimes" type="number" min="0" max="1000000" step="1" value="0" onchange="markModified('config')" title="Maximum HTTP request count parameter."/></div>
+<div class="form-group mobile-half"><label for="xmuxHMaxReusableSecs">hMaxReusableSecs</label><input id="xmuxHMaxReusableSecs" type="number" min="0" max="86400" step="1" value="3600" onchange="markModified('config')" title="Maximum reusable connection lifetime in seconds."/></div>
+<div class="form-group mobile-half"><label for="xmuxHKeepAlivePeriod">hKeepAlivePeriod</label><input id="xmuxHKeepAlivePeriod" type="number" min="0" max="86400" step="1" value="0" onchange="markModified('config')" title="HTTP keep-alive period parameter."/></div>
+</div>
+</div>
 <div class="form-group mobile-half" id="fingerprintGroup">
 <label for="fingerprint">Browser Fingerprint</label>
 <select id="fingerprint" onchange="handleFingerprintChange(); markModified('config')" title="Browser Fingerprint">
@@ -20154,6 +20169,35 @@ IP range:
 			}
 		}
 
+		function syncXmuxSettingsFromConfig() {
+			const cfg = currentConfig && currentConfig.连接复用 && typeof currentConfig.连接复用 === 'object' ? currentConfig.连接复用 : {};
+			const xmux = cfg.xmux && typeof cfg.xmux === 'object' ? cfg.xmux : {};
+			const defaults = { maxConnections: 4, maxConcurrency: 0, cMaxReuseTimes: 0, hMaxRequestTimes: 0, hMaxReusableSecs: 3600, hKeepAlivePeriod: 0 };
+			const enabled = document.getElementById('enableXmux');
+			if (enabled) enabled.checked = cfg.启用 === true;
+			for (const [key, value] of Object.entries(defaults)) {
+				const input = document.getElementById('xmux' + key.charAt(0).toUpperCase() + key.slice(1));
+				if (input) input.value = Number.isFinite(Number(xmux[key])) ? String(xmux[key]) : String(value);
+			}
+			updateXmuxSettingsVisibility();
+		}
+
+		function updateXmuxSettingsVisibility() {
+			const group = document.getElementById('xmuxSettingsGroup');
+			const transport = document.getElementById('transport');
+			const enabled = document.getElementById('enableXmux');
+			const parameters = document.getElementById('xmuxParametersGroup');
+			if (!group || !transport) return;
+			const hasFeature = !!(currentConfig && currentConfig.连接复用 && typeof currentConfig.连接复用 === 'object');
+			const show = hasFeature && transport.value === 'xhttp';
+			group.style.display = show ? '' : 'none';
+			if (parameters) {
+				const active = !!(enabled && enabled.checked);
+				parameters.style.opacity = active ? '1' : '.58';
+				parameters.querySelectorAll('input').forEach(input => { input.disabled = !active; });
+			}
+		}
+
 		function updateGrpcModeVisibility() {
 			const transportSelect = document.getElementById('transport');
 			const grpcModeGroup = document.getElementById('grpcModeGroup');
@@ -20266,6 +20310,7 @@ IP range:
 
 		function handleTransportChange() {
 			updateGrpcModeVisibility();
+			updateXmuxSettingsVisibility();
 			updateTransportGrpcTooltipVisibility(true);
 			const protocolSelect = document.getElementById('protocol');
 			updateProtocolOptionAvailability(protocolSelect ? protocolSelect.value : '');
@@ -20319,6 +20364,7 @@ IP range:
 
 			updateGrpcModeVisibility();
 			updateTransportGrpcTooltipVisibility(false);
+			syncXmuxSettingsFromConfig();
 		}
 
 		function syncSSProtocolSettingsFromConfig() {
@@ -21496,6 +21542,28 @@ IP range:
 					}
 					currentConfig['gRPCUserAgent'] = grpcUserAgentInput.value || '';
 				}
+			}
+			if (currentConfig.连接复用 && typeof currentConfig.连接复用 === 'object') {
+				const readXmuxNumber = (id, fallback, minimum, maximum) => {
+					const input = document.getElementById(id);
+					const parsed = input ? Number(input.value) : fallback;
+					if (!Number.isFinite(parsed)) return fallback;
+					return Math.max(minimum, Math.min(maximum, Math.trunc(parsed)));
+				};
+				const previousXmux = currentConfig.连接复用.xmux && typeof currentConfig.连接复用.xmux === 'object' ? currentConfig.连接复用.xmux : {};
+				currentConfig.连接复用 = {
+					...currentConfig.连接复用,
+					启用: document.getElementById('enableXmux')?.checked === true,
+					xmux: {
+						...previousXmux,
+						maxConnections: readXmuxNumber('xmuxMaxConnections', 4, 1, 128),
+						maxConcurrency: readXmuxNumber('xmuxMaxConcurrency', 0, 0, 1024),
+						cMaxReuseTimes: readXmuxNumber('xmuxCMaxReuseTimes', 0, 0, 1000000),
+						hMaxRequestTimes: readXmuxNumber('xmuxHMaxRequestTimes', 0, 0, 1000000),
+						hMaxReusableSecs: readXmuxNumber('xmuxHMaxReusableSecs', 3600, 0, 86400),
+						hKeepAlivePeriod: readXmuxNumber('xmuxHKeepAlivePeriod', 0, 0, 86400)
+					}
+				};
 			}
 			currentConfig.跳过证书验证 = document.getElementById('skipVerify').checked;
 

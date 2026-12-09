@@ -1,3 +1,14 @@
+# Omid Edge Panel — Official EdgeTunnel Core Sync (2026-12-09)
+
+- Synced the Worker core with official EdgeTunnel release `2.1.20261124194656` (2026-11-24 19:46:56).
+- Added the official Telegram proxy bridge handler and its `/api/v1/session`, `/api/v1/ws`, and `/?bridge=...` routes.
+- Added XHTTP connection reuse (`xmux`) with the upstream default parameters; it remains disabled by default.
+- Added migration for existing KV configurations so existing settings and FinalMask profiles are preserved.
+- Added dashboard controls for enabling XHTTP connection reuse and editing all six `xmux` parameters.
+- Preserved Omid Edge Panel branding, login/auth routing, bundled frontend pages, OMID-IRAN subscription naming, and FinalMask configuration.
+
+---
+
 # Omid Edge Panel — Graphical UI Refresh (2026-10-16)
 
 - Updated the root landing page to the latest gaming-inspired platform design.

@@ -10,6 +10,10 @@ A Cloudflare Workers/Pages panel branded and maintained by **OMIDIRAN**. This ed
 - **Default subscription name:** `OMID-IRAN`
 - **Generated config names:** `🟢 OMID-IRAN | ALL 01`, `🔵 OMID-IRAN | MCI-TCI 01` (ECH), and `🟡 OMID-IRAN | MTN-RTL 01` (FinalMask + Cipher Suites). Numbering is independent for each group. FinalMask + Cipher Suites links use `fp=unsafe`.
 
+## Official EdgeTunnel core sync (2026-11-24)
+
+This Omid Edge Panel build is synchronized with official EdgeTunnel core release `2.1.20261124194656` (2026-11-24 19:46:56). It includes the Telegram proxy bridge endpoints and XHTTP connection reuse (`xmux`). The `xmux` feature is disabled by default and can be enabled from the admin dashboard under the transport settings when XHTTP is selected. Existing KV configurations are migrated with safe defaults; Omid-specific authentication, branding, OMID-IRAN naming, and FinalMask settings are retained.
+
 ## Login session compatibility
 
 The `auth` cookie is derived consistently from the configured `KEY` and administrator password, rather than the request User-Agent. This avoids authentication mismatch between the login POST and subsequent `/admin` requests. Keep both values private.
@@ -73,3 +77,10 @@ The repository source bundle includes an `OMID-IRAN-Pages/` directory. It contai
 - Documented deployment targets: Cloudflare Workers and Cloudflare Pages.
 - Grouped project/community destinations: GitHub repository, GitHub Actions workflows, Telegram, and YouTube.
 - Kept one prominent `/login` entry point; API, admin, subscriptions, and configuration routes were not intentionally changed.
+
+
+## Dual deployment: Cloudflare Workers + Pages
+
+This source supports two independent deployments. The root `wrangler.toml` is for the standalone Worker only. For Pages, use the clean `Pages-Deploy/` directory, which contains `_worker.js` and static files but deliberately has no Worker `wrangler.toml`. From inside that directory run `npx wrangler pages deploy . --project-name omidiran35-bwv`. Do not use the Worker `wrangler.toml` as Pages configuration: `main` is Workers-only.
+
+Before deploying the Worker with Wrangler, add the existing KV namespace ID under `[[kv_namespaces]]` in the root `wrangler.toml`; the file currently has that block commented out. `keep_vars = true` preserves dashboard variables but is not a substitute for declaring the KV binding. Configure `ADMIN` on both services and bind Pages to the same KV ID. Set Pages compatibility date to `2025-11-04`. If the Pages slug differs, set Worker `PAGES_URL` to its real URL. See `DEPLOY-BOTH-FA.md` for the Persian guide and scripts.
