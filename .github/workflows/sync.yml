@@ -1,44 +1,157 @@
-name: Upstream Sync
+name: Safe Upstream Sync
+
+on:
+  schedule:
+    - cron: "15 3 * * *" # Daily at 03:15 UTC
+  workflow_dispatch:
 
 permissions:
   contents: write
 
-on:
-  schedule:
-    - cron: "0 0 * * *" # every day
-  workflow_dispatch:
+concurrency:
+  group: safe-upstream-sync-main
+  cancel-in-progress: false
 
 jobs:
-  sync_latest_from_upstream:
-    name: Sync latest commits from upstream repo
+  sync:
+    name: Safely merge upstream core changes
     runs-on: ubuntu-latest
-    if: ${{ github.event.repository.fork }}
 
     steps:
-      - name: Checkout target repo
+      - name: Check out OMID-EDGE
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
           ref: main
+          fetch-depth: 0
 
-      - name: Sync upstream changes
+      - name: Fetch upstream repository
+        shell: bash
         run: |
-          git config user.name "GH Action - Upstream Sync"
-          git config user.email "action@github.com"
-
+          set -euo pipefail
           git remote add upstream https://github.com/cmliu/edgetunnel.git
-          git fetch upstream main
+          git fetch --no-tags upstream main
 
-          if git diff --quiet HEAD upstream/main; then
-            # Content matches upstream; align directly and clean up redundant merge commits from historical divergence
-            git reset --hard upstream/main
-            git push --force-with-lease origin main
+          UPSTREAM_SHA="$(git rev-parse upstream/main)"
+          echo "UPSTREAM_SHA=${UPSTREAM_SHA}" >> "$GITHUB_ENV"
+          echo "Upstream main: ${UPSTREAM_SHA}"
+
+      - name: Resolve previously synced upstream commit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -f .github/upstream-sync-base ]]; then
+            BASE_SHA="$(tr -d '[:space:]' < .github/upstream-sync-base)"
+            echo "Using saved upstream baseline: ${BASE_SHA}"
           else
-            # Local changes exist; keep the existing merge strategy and do not overwrite changes
-            if ! git pull --no-rebase upstream main; then
-              echo "[Error] Upstream merge conflicts detected. Automatic sync is paused; sync the fork manually and resolve conflicts."
-              echo "[Error] Merge conflict detected while syncing upstream. Please sync your fork manually and resolve the conflicts."
+            # The current OMID-EDGE README records the upstream core version
+            # from which its customized _worker.js was derived.
+            BASE_VERSION="$(grep -oE '2\.1\.[0-9]{14}' README.md | head -n 1 || true)"
+
+            if [[ -z "${BASE_VERSION}" ]]; then
+              echo "::error::Could not find the upstream base version in README.md. No files were changed."
               exit 1
             fi
-            git push origin main
+
+            BASE_SHA="$(git log upstream/main --format='%H' -S"${BASE_VERSION}" -- CHANGELOG | head -n 1 || true)"
+
+            if [[ -z "${BASE_SHA}" ]]; then
+              echo "::error::Could not locate upstream commit for ${BASE_VERSION} in CHANGELOG. No files were changed."
+              exit 1
+            fi
+
+            echo "Detected initial upstream baseline ${BASE_VERSION}: ${BASE_SHA}"
           fi
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "::error::Saved upstream baseline is not a valid commit. No files were changed."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "${BASE_SHA}" "${UPSTREAM_SHA}"; then
+            echo "::error::The saved baseline is not an ancestor of upstream/main. Manual review is required."
+            exit 1
+          fi
+
+          echo "BASE_SHA=${BASE_SHA}" >> "$GITHUB_ENV"
+
+      - name: Merge upstream core files without overwriting OMID changes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          merge_upstream_file() {
+            local path="$1"
+            local base_file upstream_file result_file status
+
+            base_file="$(mktemp)"
+            upstream_file="$(mktemp)"
+            result_file="$(mktemp)"
+
+            if ! git show "${BASE_SHA}:${path}" > "${base_file}"; then
+              echo "::error::${path} does not exist in the saved upstream baseline. No files will be pushed."
+              return 1
+            fi
+
+            if ! git show "${UPSTREAM_SHA}:${path}" > "${upstream_file}"; then
+              echo "::error::${path} does not exist in upstream/main. No files will be pushed."
+              return 1
+            fi
+
+            if [[ ! -f "${path}" ]]; then
+              echo "::error::${path} is missing from OMID-EDGE. No files will be pushed."
+              return 1
+            fi
+
+            set +e
+            git merge-file -p \
+              -L "OMID-EDGE current" \
+              -L "Upstream baseline ${BASE_SHA:0:12}" \
+              -L "Upstream main ${UPSTREAM_SHA:0:12}" \
+              "${path}" "${base_file}" "${upstream_file}" > "${result_file}"
+            status=$?
+            set -e
+
+            if [[ "${status}" -eq 1 ]]; then
+              echo "::error::Merge conflict in ${path}. Automatic sync stopped; nothing will be pushed. Review this file manually."
+              return 1
+            elif [[ "${status}" -ne 0 ]]; then
+              echo "::error::git merge-file failed for ${path} (exit ${status}). Nothing will be pushed."
+              return "${status}"
+            fi
+
+            mv "${result_file}" "${path}"
+            rm -f "${base_file}" "${upstream_file}"
+            echo "Merged upstream changes into ${path}"
+          }
+
+          # Only these upstream files are synchronized.
+          # Project-specific Pages, branding, login/admin UI, Wrangler settings,
+          # deployment scripts, and other OMID-EDGE files are deliberately untouched.
+          merge_upstream_file "_worker.js"
+          merge_upstream_file "CHANGELOG"
+
+      - name: Save new upstream baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .github
+          printf '%s\n' "${UPSTREAM_SHA}" > .github/upstream-sync-base
+
+      - name: Commit and push synchronized files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add _worker.js CHANGELOG .github/upstream-sync-base
+
+          if git diff --cached --quiet; then
+            echo "No upstream changes to apply."
+            exit 0
+          fi
+
+          git commit -m "chore: safely sync EdgeTunnel upstream"
+          git push origin HEAD:main
