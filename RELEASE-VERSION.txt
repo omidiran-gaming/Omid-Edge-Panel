@@ -1,0 +1,3 @@
+Omid Edge Panel v2.1.20261217192100
+Build date: 2026-12-17
+Maintainer: OMIDIRAN

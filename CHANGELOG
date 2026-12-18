@@ -1,0 +1,311 @@
+## [2.1.20261217192100] - 2026-12-17 19:21:00
+
+### Added
+
+- Replaced the Admin header's upstream social shortcuts with the official OMIDIRAN GitHub repository, Telegram channel, and YouTube channel.
+- Added a dedicated YouTube shortcut to the Admin header.
+
+### Improvements
+
+- The Admin Changelog now loads this repository's root `CHANGELOG` file instead of reading the upstream maintainer's changelog directly.
+- Added a complete English translation of the upstream EdgeTunnel release history while preserving its version identifiers, technical names, and source links.
+
+### Previous Omid Edge Panel Milestones
+
+- Synced the Worker core with EdgeTunnel `2.1.20261124194656`, including the Telegram proxy bridge, XHTTP connection reuse (`xmux`), and safe KV configuration migration.
+- Refreshed the gaming-inspired dashboard, login page, configuration-error pages, and OMID-IRAN landing page while keeping backend routing intact.
+- Fixed login-session compatibility so authentication no longer depends on the request User-Agent.
+- Updated standalone Worker frontend fallback behavior and added branded OMID-IRAN favicon support.
+- Established `OMID-IRAN` subscription naming and independent green `ALL`, blue `MCI-TCI` (ECH), and yellow `MTN-RTL` (FinalMask + Cipher Suites) profile groups.
+- Added the ECH and FinalMask/Cipher Suites configuration flow while retaining upstream protocol markers, license notices, and operational service endpoints.
+- Improved network-location metadata parsing and replaced an API-key-restricted map tile source with OpenStreetMap tiles and attribution.
+- Rebuilt the root landing page with separate Workers, Pages, GitHub, Telegram, and YouTube entry points.
+
+## [2.1.20261215150914] - 2026-12-15 15:09:14
+
+### Bug Fixes
+
+- Fixed the signature associated with **Error 1101**.
+- Fixed the **disguise page** so that content no longer appears incomplete or garbled on some camouflage websites.
+
+## [2.1.20261124194656] - 2026-11-24 19:46:56
+
+### Added
+
+- ~~Added **Telegram proxy** support.~~ [Source](https://github.com/ToiCF/CF-Workers-TGProxy)
+
+## [2.1.20261110232646] - 2026-11-10 23:26:46
+
+### Added
+
+- Added a **connection multiplexing** switch. When enabled, XHTTP nodes establish multiple connections at the same time, making multi-task downloads and shared use by multiple people smoother and less prone to stuttering. It is disabled by default and can be enabled manually when needed.
+- Added **connection parameter controls**, allowing you to adjust the number of simultaneous connections and the maximum lifetime of each connection. Tune these values as needed for poor network conditions or devices with many users.
+
+## [2.1.20261008222327] - 2026-10-08 22:23:27
+
+### Bug Fixes
+
+- Fixed an issue related to **Error 1101**.
+
+## [2.1.20260923155300] - 2026-09-23 15:53:00
+
+### Bug Fixes
+
+- Fixed the **local identifier** handling by unifying how it is obtained from headers and query keys. This prevents mismatches between XHTTP padding, gRPC request detection, and preferred-node requests.
+- Improved **preferred-node requests** by adding the local identifier to the User-Agent sent to the preferred-IP API, preferred-subscription generator, and subscription-conversion requests, improving request correlation.
+
+### Improvements
+
+- Improved **version detection**: the version query endpoint now consistently returns a numeric version number.
+- Improved **subscription requests** by appending the current version number to the User-Agent sent to the preferred-IP API, preferred-subscription generator, and subscription-conversion requests, allowing servers to identify the client version.
+
+## [2.1.20260922200117] - 2026-09-22 20:01:17
+
+### Bug Fixes
+
+- Fixed **aggregated subscriptions** by applying a consistent User-Agent, improving request behavior consistency.
+
+## [2.1.20260907040834] - 2026-09-07 04:08:34
+
+### Added
+
+- Added an **Expand full rules** option to the subscription-conversion settings.
+
+## [2.1.20260904162413] - 2026-09-04 16:24:13
+
+### Added
+
+- Added support for the **ALPN** field. Node links now include the ALPN parameter automatically to support more client scenarios.
+
+### Bug Fixes
+
+- Fixed an **HTTPS proxy** handshake failure that occurred when an upstream server requested a client certificate (`CertificateRequest`). The proxy now returns an empty certificate to complete the handshake successfully. [Commit](https://github.com/cmliu/CF-Workers-CheckSocks5/commit/ae93bc28462a6df03795143a5caa85f717ba231a)
+
+## [2.1.20260811144522] - 2026-08-11 14:45:22
+
+### Improvements
+
+- Improved **XHTTP** upload performance with a data-batching mechanism. Small chunks are combined before being sent, reducing frequent small writes and resource overhead while making large uploads smoother.
+
+## [2.1.20260810030901] - 2026-08-10 03:09:01
+
+### Added
+
+- Added receiver-side support for **XHTTP obfs padding**, including recognition of the `xPaddingObfsMode` obfuscation headers (`tokenish` / `queryInHeader`).
+
+## [2.1.20260809231057] - 2026-08-09 23:10:57
+
+### Bug Fixes
+
+- Fixed **XHTTP chained-proxy** parameter parsing. A trailing `/` at the end of a path no longer causes reverse-proxy configuration to fail.
+
+## [2.1.20260809201158] - 2026-08-09 20:11:58
+
+### Improvements
+
+- Improved the **XHTTP** transport path: TCP data now flows directly in both directions through `request.body.pipeTo(socket.writable)` and `socket.readable.pipeTo(IdentityTransformStream)`. It no longer passes through a ReadableStream, an upload write queue, and chunk-by-chunk BYOB/Grain processing, significantly reducing CPU usage.
+- Improved **XHTTP** connection management. `forwardataTCP` now supports a connect-only mode: after establishing the connection and writing the first packet, it returns the socket for direct piping. The fallback that switches to a reverse proxy after a failed direct connection is retained; gRPC and WebSocket callers are unaffected.
+- Improved **XHTTP UDP** handling by moving the UDP branch into a dedicated handler while retaining Trojan UDP reverse-proxy and DNS forwarding logic.
+
+## [2.1.20260729235734] - 2026-07-29 23:57:34
+
+### Improvements
+
+- Corrected the **PRELOAD_RACE_DIAL** environment-variable behavior. Its default changed from `true` to `false`, so preload race dialing is **disabled by default**. Set it to `1` or `true` to enable it. The README description was updated accordingly. [Commit](https://github.com/cmliu/edgetunnel/commit/aea8b85688ef6066116af551cfd5e6fd2ce77567)
+
+## [2.1.20260724150359] - 2026-07-24 15:03:59
+
+### Improvements
+
+- Synced the latest **GrainTCP** transport optimizations: the upload Grain batching target was increased from `16KB` to `20KB` and now reuses a unified buffering and batching core. Consecutive small chunks may be combined opportunistically during drain, reducing frequent `writer.write()` calls. [Upstream commit](https://github.com/ToiCF/GrainTCP/commit/1d22628f4d1413989f521f1d41591b0c72e658eb)
+- Improved **GrainTCP** download aggregation. The `32KB` aggregation limit is retained, with a `tail × 12` low-water threshold and up to four growth-observation rounds of `1ms` each. A flush can send multiple aggregated packets consecutively and sends promptly near the limit, reducing the number of small WebSocket frames. [Upstream commit](https://github.com/ToiCF/GrainTCP/commit/1d22628f4d1413989f521f1d41591b0c72e658eb)
+- Improved download packet processing. Large chunks are sent directly when Grain is empty. Small chunks are first detached from reusable read buffers in the BYOB/default-reader paths, and aggregated results are copied before sending to prevent data from being overwritten when scratch buffers are reused. [Upstream commit](https://github.com/ToiCF/GrainTCP/commit/1d22628f4d1413989f521f1d41591b0c72e658eb)
+- Strengthened TCP connection management based on the upstream transport model by adding connection generations, socket identity, and a drain barrier for old download streams. During redial, upload data continues to be buffered until a new writer is ready; asynchronous cleanup from old readers, timers, or connections cannot interfere with the new connection. [Upstream approach](https://github.com/ToiCF/GrainTCP/commit/1d22628f4d1413989f521f1d41591b0c72e658eb)
+- Unified direct sending, segmented sending, and timed flushing into a serialized send chain based on the upstream Grain sending model, and made asynchronous send errors persistent. Response headers are consumed only on the first actual send, preventing a redial or invalid connection from consuming protocol response headers prematurely. [Upstream approach](https://github.com/ToiCF/GrainTCP/commit/1d22628f4d1413989f521f1d41591b0c72e658eb)
+- Preserved multi-protocol compatibility: WebSocket uploads use non-blocking enqueueing to reduce message-processing delays, while XHTTP/gRPC continue waiting for remote writes to complete. The local upload high-water protection remains at `16MiB / 4096` entries to prevent unbounded Worker queue growth. [Upstream changes](https://github.com/ToiCF/GrainTCP/commit/1d22628f4d1413989f521f1d41591b0c72e658eb)
+- Optimized local speed-test responses so they are used only in **reverse-proxy mode**. When using **SOCKS5/HTTP/HTTPS/TURN/SSTP** proxies, speed-test requests are now forwarded normally.
+
+## [2.1.20260722191426] - 2026-07-22 19:14:26
+
+### Improvements
+
+- Added compatibility with `http://cp.cloudflare.com/generate_204` as a real connectivity-test endpoint.
+
+## [2.1.20260711190235] - 2026-07-11 19:02:35
+
+### Added
+
+- Added the **TCP_CONCURRENT_DIAL** environment variable to customize the number of concurrent TCP dials. When set, the connection count is no longer automatically reduced to one for China Mobile networks.
+- Added the **PROXY_CONCURRENT_DIAL** environment variable to customize the number of concurrent reverse-proxy dials.
+
+## [2.1.20260711022318] - 2026-07-11 02:23:18
+
+### Improvements
+
+- Improved **reverse-proxy logic** to prevent parameters for multiple reverse-proxy nodes from being overwritten by a global variable and therefore ignored.
+- Improved **DoH caching** by caching recent DNS results to reduce repeated requests, improve lookup speed, and lower resource usage. Negative results are also cached temporarily to avoid repeated lookups.
+
+### Added
+
+- Added a **reverse-proxy concurrency** setting so users can adjust the number of simultaneous reverse-proxy connections. Higher concurrency can improve connection speed but may cause more frequent IP changes; lower concurrency can make connections more stable.
+- Added more **subscription-conversion settings**, including **UDP**, **XUDP**, **TLS 1.3**, **Insert node type**, and **Basic node sorting**. These options are also passed through to the subscription-conversion backend.
+- Added **Trojan fallback proxy** support. The Trojan protocol can now use a backup proxy address and automatically switch to it when the primary connection is unavailable, improving connection reliability. [PR #1359](https://github.com/cmliu/edgetunnel/pull/1359)
+
+## [2.1.20260617014121] - 2026-06-17 01:41:21
+
+### Added
+
+- Added an **Output node information only** option to the subscription-conversion settings.
+
+## [2.1.20260611041617] - 2026-06-11 04:16:17
+
+### Improvements
+
+- Improved UUID validation in the **version information API**, strengthening validation security.
+
+## [2.1.20260609132903] - 2026-06-09 13:29:03
+
+### Bug Fixes
+
+- Fixed the signature associated with **Error 1101**.
+
+### Improvements
+
+- Improved the **PROXYIP DNS cache** by converting reverse-proxy addresses to lowercase before cache comparison, preventing duplicate lookups caused only by differences in letter casing.
+
+## [2.1.20260601154939] - 2026-06-01 15:49:39
+
+### Improvements
+
+- Adapted to **Xray-core v26.2.6**. TLS no longer supports the `allowInsecure` setting, so Base64 subscriptions no longer output the **skip certificate verification** option. Clash and Sing-box subscriptions are unaffected. [Release](https://github.com/XTLS/Xray-core/releases/tag/v26.2.6)
+
+## [2.1.20260529014818] - 2026-05-29 01:48:18
+
+### Improvements
+
+- Optimized direct connections on **China Mobile** networks by reducing concurrent TCP dialing to a single connection, helping prevent CPU timeouts.
+
+## [2.1.20260526210857] - 2026-05-26 21:08:57
+
+### Bug Fixes
+
+- Fixed **TURN authentication** to allow an empty `REALM` in a STUN authentication challenge. An empty realm is no longer incorrectly treated as a missing field, which could cause connection failures.
+
+## [2.1.20260518183745] - 2026-05-18 18:37:45
+
+### Added
+
+- Added the **PRELOAD_RACE_DIAL** environment variable to customize **TCP preload race dialing**. On the first direct connection to a domain, A/AAAA records can be queried concurrently through DoH, with IPv4 preferred and IPv6 used to fill the remaining slots up to the `TCP_CONCURRENT_DIAL` limit. The reverse-proxy fallback path is separated from ordinary first-time direct connections to avoid triggering preloading incorrectly.
+
+## [2.1.20260517185203] - 2026-05-17 18:52:03
+
+### Bug Fixes
+
+- Fixed **WS/XHTTP/gRPC uploads** by waiting for each remote write to complete before processing the next chunk. This prevents upload bursts from accumulating rapidly inside the Worker and triggering `upload queue overflow`.
+- Improved the **WebSocket explicit transport queue** by increasing upload queue protection from `256KB` to `16MB / 4096` entries and correctly releasing pending write tasks when the queue is cleared, reducing occasional overflows during large uploads.
+
+## [2.1.20260515185129] - 2026-05-15 18:51:29
+
+### Improvements
+
+- Improved **Shadowsocks subscriptions**: when TLS is disabled, preferred ports are automatically rewritten to no-TLS ports. (This feature does not apply to reverse-proxy IPs.)
+- Changed the **GO2SOCKS5** variable from override mode to append mode. [PR #1202](https://github.com/cmliu/edgetunnel/pull/1202)
+
+## [2.1.20260513042803] - 2026-05-13 04:28:03
+
+### Improvements
+
+- Optimized the **VLESS** hot path by pre-decoding UUIDs into 16-byte values for direct comparison and parsing the first packet with offsets and `subarray()` to reduce copying. [Source](https://github.com/ToiCF/GrainTCP)
+- Improved **WS Early Data** with an `8KB` upper limit and prevented ordinary WebSocket subprotocols from being mistaken for early data and injected into the first packet. [Source](https://github.com/ToiCF/GrainTCP)
+- Improved **WS/XHTTP/gRPC** upload paths with a bounded queue, small-packet aggregation, and `256KB` backpressure protection. This reduces frequent small writes and prevents unbounded queue growth. [Source](https://github.com/ToiCF/GrainTCP)
+- Improved the download sending flow in **GrainTCP**. Small packets are aggregated with microtasks and a short quiet window; large packets flush the aggregator first in the BYOB path and are then sent directly, reducing copies and WebSocket frame counts. [Source](https://github.com/ToiCF/GrainTCP)
+- Improved TCP connection establishment by concurrently dialing up to four direct and ProxyIP reverse-proxy candidates, using the first successful connection. SOCKS/HTTP/HTTPS/TURN/SSTP proxy chains retain their existing handshake logic. [Source](https://github.com/ToiCF/GrainTCP)
+- Improved WebSocket handshakes and the main WS transport path: `allowHalfOpen` now has an exception fallback, the `Sec-WebSocket-Extensions` header is cleared from `101` responses, and the main WS path now uses an explicit ordered queue. [Source](https://github.com/ToiCF/GrainTCP)
+
+## [2.1.20260511041705] - 2026-05-11 04:17:05
+
+### Improvements
+
+- Improved password validation on the **login settings page** to prevent passwords from being entered incorrectly when a newline is accidentally included while setting the `ADMIN` password.
+
+### Removed
+
+- Removed the request-count refresh countdown from subscription response headers to avoid unnecessary confusion.
+
+## [2.1.20260508190728] - 2026-05-08 19:07:28
+
+### Bug Fixes
+
+- Fixed randomized preferred-node selection so that provider information is retained after subscription conversion, allowing the corresponding provider-specific preferred IPs to be generated.
+
+### Improvements
+
+- Improved subscription conversion by using a temporary submitted `TOKEN` for conversion, preventing the real subscription URL from being exposed.
+
+## [2.1.20260508041513] - 2026-05-08 04:15:13
+
+### Improvements
+
+- Improved **PROXYIP** DNS resolution: reverse-proxy addresses are now retrieved from **TXT** records first. **A** records are used only when no TXT result is available.
+- **AAAA** records are queried only when neither TXT nor A records return a result, reducing unnecessary IPv6 lookups.
+
+### Removed
+
+- Removed the special-case handling for the `.william` domain and the Google DoH fallback retry logic. Ordinary domains can now also be configured with reverse-proxy addresses through TXT records.
+
+## [2.1.20260506175102] - 2026-05-06 17:51:02
+
+### Added
+
+- Added **TURN protocol** proxy support in reverse-proxy mode. [Source](https://github.com/ToiCF/CF-Workers-TURN)
+- Added **SSTP (SoftEther) protocol** proxy support in reverse-proxy mode. [Source](https://github.com/ToiCF/CF-Workers-SoftEther)
+- Added support for **chained-proxy** nodes in custom subscriptions.
+
+## [2.1.20260503011925] - 2026-05-03 01:19:25
+
+### Improvements
+
+- Adapted **Sing-box** to support a custom **ECH EchConfig parsing domain**.
+- Adapted **custom subscriptions** to support wildcard preferred domains.
+
+### Removed
+
+- Removed the backup DoH server for the **Clash ECH EchConfig DNS service**.
+
+## [2.1.20260417015756] - 2026-04-17 01:57:56
+
+### Bug Fixes
+
+- Synced updates from the upstream project to fix known **HTTPS proxy** issues. [Reference](https://t.me/Enkelte_notif/824)
+- Fixed known issues [#1117](https://github.com/cmliu/edgetunnel/issues/1117), [#1119](https://github.com/cmliu/edgetunnel/issues/1119), and [#1120](https://github.com/cmliu/edgetunnel/issues/1120).
+
+## [2.1.20260416044724] - 2026-04-16 04:47:24
+
+### Added
+
+- The **Trojan** protocol now supports DNS queries over **UDP over TCP**.
+- Added **HTTPS proxy** support in reverse-proxy mode. [Source](https://github.com/ToiCF/CF-Workers-HTTPS)
+
+## [2.1.20260413174651] - 2026-04-13 17:46:51
+
+### Improvements
+
+- Improved **WebSocket** data transfer logic with support for **BYOB** mode, increasing performance and flexibility.
+
+## [2.1.20260410060317] - 2026-04-10 06:03:17
+
+### Added
+
+- Added **AEAD-encrypted transport** for the **Shadowsocks** protocol, providing payload encryption in non-TLS transport mode.
+
+## [2.1.0]
+
+### Added
+
+- **VLESS/Trojan** protocols now support **XHTTP** and **gRPC** transport modes.
+
+## [2.0.0]
+
+### Added
+
+- Completely rewrote the project architecture and added a frontend web interface. [Frontend source](https://github.com/EDT-Pages/EDT-Pages.github.io)
